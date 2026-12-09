@@ -203,4 +203,4 @@ The same protocol mechanics support personal, organizational, and federated depl
 ## 11. References
 
 - **Schmidt, K., & Bannon, L. (1992).** *Taking CSCW seriously: Supporting articulation work.* Computer Supported Cooperative Work (CSCW), 1(1), 7–40.
-- **Szczepanski, J. (2025).** *Introduction to the Agent Shared Cognition Protocol (ASCP).* Reframe Technologies.
+- **Szczepanski, J. (2025).** *[Introduction to the Agent Shared Cognition Protocol (ASCP)](https://blog.reframetech.com/introduction-to-the-agents-shared-cognition-protocol-ascp).* Reframe Technologies.
