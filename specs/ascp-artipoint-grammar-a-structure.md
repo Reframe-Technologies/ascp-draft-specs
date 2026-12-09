@@ -167,6 +167,8 @@ artipoint-expression = "[" uuid "," timestamp "," articulation-pattern "]"
 - **timestamp**: This contains the RFC 3339 UTC timestamp for the time of articulation.
 - **articulation-pattern**: One of four supported articulation patterns (see below)
 
+These fields are required in the authored Expression. Appendix D specifies receiver behavior when a field is malformed or missing.
+
 ## 5.2 Articulation Statement
 
 Each Articulation Statement is a single, semicolon-terminated line (called an `artipoint-statement` in the formal grammar):
@@ -293,7 +295,7 @@ Declares a relationship between an existing source Artipoint (LHS) and one or mo
 
 A connection:
 
-- **MUST** be represented atomically as a single articulation event with no intermediate states.
+- **MUST** publish its relationship effects together, including those that survive recovery under Appendix D.
 - **MUST NOT** create a new Artipoint. Only construction or instantiation expressions create new Artipoints.
 - **MUST** declare relationships according to the operator interpretation constraints, including any hierarchical parent–child relationships associated with that operator.
 - Any visibility effects, including Sibling Displacement Behavior (SDB), are interpreted during the visibility phase defined in Section 8 and MUST NOT modify articulated history.
@@ -308,6 +310,8 @@ construction = instantiation verb-operator uuidSet
 ```
 
 A construction expression creates a new Artipoint and establishes a relationship with one or more existing Artipoints (RHS) using a verb-operator.
+
+Atomicity applies to the effects published for a Construction. When Appendix D specifies partial recovery, the interpreter MUST publish all surviving effects in one step.
 
 A construction:
 
@@ -883,6 +887,8 @@ Timestamps in ASCP Artipoints represent the **articulation time**—the moment w
 - Case-insensitive: both "T"/"Z" and "t"/"z" are valid per RFC 3339
 
 Timestamps represent authorial articulation time and provenance metadata. They MUST NOT be used to reorder, delay, or reschedule Articulation Statements during Layer-3 interpretation. Interpretation order is defined exclusively by Layer-0 log replay as specified in Section 9.
+
+A receiver recovering a Statement under Appendix D, case E6, records its articulation time as unknown.
 
 # **13. Provenance and Authorship**
 
@@ -1615,9 +1621,9 @@ The DSD v1 organizes tokens into functional ranges to enable efficient lookup an
 2. **Reserved Bytes:** 0x1E and 0x1F are reserved as escape introducers for DSD and BVI respectively.
 3. **Reserved Byte Restrictions:** These reserved bytes (0x1E and 0x1F) MUST NOT appear in textual grammar regions or in JSON objects.
    - Producers MUST NOT emit these bytes outside of BVIs/DSD contexts.
-   - Decoders MUST error if encountered in textual regions, dropping the current articulation statement.
+   - A misplaced escape introducer is a syntax error. Receivers follow the Statement boundary and continuation rules in Appendix D.2.
 4. **NUL Characters:** U+0000 is prohibited; encoders MUST error if present; decoders MUST reject.
-5. **Extensibility:** Unknown codes in the reserved/vendor ranges MUST cause parse error unless explicitly declared in a profile.
+5. **Extensibility:** An unassigned or unrecognized code is an encoding error under the applicable profile. Appendix D.3, case E10, defines receiver recovery.
 6. **Round-tripping:** Tools MAY expand escapes back to full text for readability, but any rewrite produces a distinct artifact with a new Layer-1 signature.
 
 ## C.2 Textual Format Recommendations
@@ -1645,43 +1651,34 @@ JSON payload formatting within the grammar (e.g., `json:` blocks or attribute va
 
 # Appendix D: Validation and Error Handling (Normative)
 
-This section defines **accept‑and‑record** behavior for an immutable log. Once an articulation enters a channel log, it is **never altered or removed** by protocol action. All implementations MUST converge on identical handling by following the rules below.
+## D.1 Validity and recovery
 
-## D.1 Core Principles
+Producers MUST emit Sequences conforming to the grammar and field requirements. Receivers MUST validate the received bytes. Recovery leaves the validity result and the original authored bytes unchanged. A receiver MUST report each detected defect as specified below and derive only the effects whose required fields and boundaries are established by the received bytes. A diagnostic describes the affected unit even when other parts of the Sequence remain usable.
 
-- **Immutability:** Clients MUST store every received, well‑formed Layer‑1 envelope exactly as emitted. No rewriting, normalization, or redaction.
-- **Report‑and‑proceed:** Validation errors are **reported** via diagnostics; interpretation/materialization proceeds with deterministic **no‑op defaults** where applicable.
-- **Determinism:** Given the same sequence, all conforming implementations MUST produce identical derived interpretation effects (including when effects are intentionally **no‑op**).
+## D.2 Validation phases and continuation
 
-## D.2 Validation Phases
+1. **Layer-1 admission.** Apply this appendix only to a payload admitted by the Channel Decoder under the [Channels specification](./ascp-channels-secure-distribution-layer.md). Layer-2 recovery cannot supply missing authentication or decryption. Layer-0 retains the original envelope under the applicable log rules.
+2. **Sequence header.** Validate the opening delimiter, header boundary and fields under §5.3. An absent optional header timestamp is valid. An unusable header (including a missing or invalid author reference or `seq-id`) yields `header_invalid` on the header and no Statement effects from the Sequence. Resume with the next independently framed envelope. Draft-time assignment of a `seq-id` under §5.3.1 applies only before signing.
+3. **Statement framing.** Establish the end of a Statement before publishing any of its effects. Recognize the terminator at Statement level, respecting quoted strings and their escapes, JSON nesting, and the extents of encoded values. Delimiters inside those values are data. If the boundary cannot be established, report `framing_invalid` on the unfinished Statement and stop at the enclosing envelope boundary. Retain the effects of completed preceding Statements. Apply the same prefix rule when the Sequence ends without its closing delimiter, reporting the framing defect on the Sequence if there is no unfinished Statement.
+4. **Bounded Statement.** A missing or invalid outer UUID yields `uuid_invalid` on the Statement and no effects. For other defects, apply D.3. A syntax error with no specified recovery yields `syntax_invalid` and no Statement effects. Resume after the bounded Statement in either case.
+5. **Interpretation.** Apply the surviving effects together in replay order, subject to the ordinary Layer-3 interpretation rules. If several defects occur, each effect must satisfy all its prerequisites. Eligibility for partial recovery confers no authorship, trust, or governance authority.
 
-1. **Envelope Validation (Layer‑1):** Signature, integrity, audience/recipient checks.
-   - **FAIL** ⇒ The envelope MUST NOT be passed to Layer-2 and should be marked invalid in the local log.
-   - **PASS** ⇒ Proceed to grammar validation.
-2. **Grammar Validation (Layer‑2):** Syntactic correctness per ABNF (tokenization, UUID/timestamp lexemes, statement structure).
-   - **FAIL** ⇒ Report as invalid syntax reporting any parseable uuid, author, timestamp. Derived interpretation effect = **no‑op**.
-   - **PASS** ⇒ Proceed to Layer-3 interpretation validation.
-3. **Interpretation Validation (Layer‑3):** Operator, reference, and attribute interpretation.
-   - **FAIL (non‑critical)** ⇒ Admit and index fully; apply derived interpretation effect per decision table (often **no‑op**); attach diagnostic code(s).
+## D.3 Deterministic handling
 
-## D.3 Deterministic Handling Table
+A malformed field remains invalid after recovery. A well-formed extension token, unresolved reference, or inapplicable operation can pass grammar validation and still produce a diagnostic during interpretation. The cases below give the effect for the affected unit. Continue with the next independently delimited member, attribute, or Statement as applicable. If a defect cannot be isolated at its specified scope, suppress the bounded Statement, or apply the framing rule in D.2 when its end is unknown.
 
-Use the following decision table to produce identical outcomes across implementations.
-
-| Case    | Condition                                                              | Derived Interpretation Effect                                                                                 | Diagnostic             |
-| ------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| **E1**  | Unknown **operator** in connection/construction                        | **no‑op** for edges implied by the operator; instantiation (if any) remains valid                             | op\_unknown            |
-| **E2**  | Unknown **typedBlock** prefix (e.g., foo:{...})                        | Keep payload opaque; treat instantiation valid                                                                | payload\_type\_unknown |
-| **E3**  | **Malformed attributes**(cannot parse key op value)                    | Ignore offending attribute(s) only                                                                            | attr\_malformed        |
-| **E4**  | **Invalid UUID syntax** in any reference                               | Do not create edges involving invalid UUID; instantiation (if present) remains                                | uuid\_invalid          |
-| **E5**  | **Reference to non‑existent UUID** (not observed yet or never will be) | Record the unresolved reference; when the target resolves, evaluate the declared effect under §9.4                                 | uuid\_unresolved       |
-| **E6**  | **Timestamp missing/invalid**                                          | Report diagnostic; process normally.                                                                          | ts\_invalid            |
-| **E7**  | replaces target **invalid or unresolved**                              | No displacement applied; source remains ordinary node                                                         | mask\_target\_invalid  |
-| **E8**  | adds/removes on **non‑collection** LHS                                 | Treat as **no‑op**                                                                                            | op\_context\_invalid   |
-| **E9**  | **Oversize payload** (exceeds implementation/profile cap)              | Store envelope; treat payload as opaque; apply operator without payload-specific interpretation                | payload\_oversize      |
-| **E10** | Unknown **DSD/BVI** codes                                              | Preserve bytes; attempt textual fallback if present; otherwise treat affected token as unknown ⇒ follow E1/E2 | encoding\_unknown      |
-
-> **no‑op** means: do not add edges, masks, inclusions, or exclusions implied by the failing part. The remainder of the statement (e.g., an instantiation) remains effective if valid.
+| Case | Condition and affected unit | Surviving effect | Diagnostic |
+| --- | --- | --- | --- |
+| E1 | Well-formed unknown verb in a Connection or Construction | Preserve the declaration. Derive no edges from the verb. A valid Instantiation survives. | `op_unknown` |
+| E2 | Well-formed typed block with an unknown prefix | Preserve the bounded payload as opaque. A valid Instantiation survives. | `payload_type_unknown` |
+| E3 | Malformed entry in an attribute list | If both boundaries of the offending entry are established, omit it and apply valid entries in authored order. If a missing separator obscures the split between entries, suppress the bounded Statement. | `attr_malformed` |
+| E4 | Invalid UUID operand | An invalid Connection source suppresses all its relationship effects. An invalid Annotation subject suppresses all its attribute effects. Omit each independently delimited invalid RHS member; valid members and a Construction’s valid Instantiation survive. D.2 governs the outer UUID. | `uuid_invalid` |
+| E5 | Valid reference to a subject not yet observed | Record the unresolved reference and defer dependent effects under §9.4. | `uuid_unresolved` |
+| E6 | Empty Statement timestamp slot, invalid bounded timestamp token, or omitted slot where the remaining bytes unambiguously form the complete articulation pattern | Record the articulation time as unknown. Apply effects whose other prerequisites hold. Receivers MUST NOT substitute receipt time, UUID time, or a Sequence timestamp. | `ts_invalid` |
+| E7 | Invalid or unresolved RHS member of `replaces` | No displacement for that member. For an invalid operand apply E4; for an unresolved operand apply E5 and evaluate when resolved. Report the masking diagnostic in addition to the operand diagnostic. | `mask_target_invalid` |
+| E8 | `adds` or `removes` with an ineligible non-collection LHS | Preserve the declaration; it has no inclusion or removal effect. | `op_context_invalid` |
+| E9 | Bounded payload exceeds the applicable size cap | Preserve the payload as opaque and derive effects independent of its contents. A local display or processing limit alone cannot change shared replay effects. | `payload_oversize` |
+| E10 | Unknown DSD or BVI code | Preserve the original bytes. If the token extent and grammatical role are known, treat an unknown verb as in E1 or an opaque payload as in E2, reporting the encoding diagnostic. Otherwise suppress the bounded Statement. If the extent prevents establishing its end, stop as specified in D.2. | `encoding_unknown` |
 
 ## D.4 Masking & Supersession Determinism
 
@@ -1691,15 +1688,40 @@ Use the following decision table to produce identical outcomes across implementa
 
 Evaluate removal and replacement independently for each parent occurrence as specified in §8.5.5. Masking preserves the derived nodes and edges.
 
-## D.5 Diagnostics (SHOULD)
+## D.5 Diagnostics
 
-Implementations SHOULD expose a diagnostics feed with fields like { uuid, envelope\_id, phase, code, details, first\_seen\_at }. Clients MAY surface these to users/agents.
+For identical input, replay context, and applicable profile, implementations MUST agree on the diagnostic codes and affected units. Identify a unit by its position in the received Sequence when its UUID is absent or invalid. An implementation SHOULD expose diagnostics to clients. Explanatory text, local observation time, and presentation are implementation choices.
 
-## D.6 Forward Compatibility
+## D.6 Forward compatibility
 
-- Unknown verbs/types/codes MUST NOT block ingestion. They are preserved for future interpreters and interpreted as **no‑op** today per E1/E2/E10.
-- Profiles MAY further constrain acceptance (e.g., disallow certain typed blocks) but MUST still follow these deterministic outcomes.
+Preserve logged envelopes containing unknown verbs, types, or codes. Use E1, E2, and E10 to determine interpretation and continuation. A local tool may display a proposed repair separately from the authored bytes. Shared replay uses only the recovery rules defined here and the applicable profile.
 
 ## D.7 Conformance
 
-Implementations MUST demonstrate, via test vectors, that given identical articulation sequences they yield identical derived interpretation effects and identical diagnostics for all cases E1–E10.
+Implementations MUST demonstrate the validity result, diagnostic codes and affected units, surviving effects, and continuation point for D.2 and cases E1–E10. The following vectors exercise boundaries between these rules.
+
+### D.7.1 Vector notation
+
+Each row starts with a fresh replay context and a valid Layer-1 envelope carrying the Sequence `{7,A,S...}`. Substitute the Statements in the input column for `S...`, in order, without commas between Statements. Substitute the following literal tokens for the uppercase symbols. Whitespace between tokens follows Appendix A.
+
+```text
+A = 019b1020-3040-7001-8000-000000000001
+X = 019b1020-3040-7002-8000-000000000002
+Y = 019b1020-3040-7003-8000-000000000003
+Z = 019b1020-3040-7004-8000-000000000004
+T = 2025-12-12T10:00:00Z
+I = [document,"paper","p"]
+```
+
+A is an existing author Identity. X, Y, and Z are initially absent. Unless a row specifies otherwise, finish reading the Sequence and continue with the next envelope. Every row preserves the original envelope bytes.
+
+| Input or substitution | Strict validity and diagnostics | Expected replay result |
+| --- | --- | --- |
+| `[X,T,I];` | Valid; none. | Introduce X at T. The optional Sequence timestamp is absent. |
+| `[X,,I]; [Y,T,I]; [Z,T,X references {Y}];` | Invalid; `ts_invalid` on X. | Introduce X with unknown time and Y at T. The Connection resolves both operands. The substitutions `[X,bad,I];` and `[X,I];` for the first Statement give the same outcome. |
+| `[X,T,I.(a := 1,b ?,c := 3)]; [Y,T,I];` | Invalid; `attr_malformed` on the second entry. | Introduce X with attributes a and c. Omit b. Introduce Y. |
+| `[X,T,I]; [Y,T,I supports {bad,X}];` | Invalid; `uuid_invalid` on the first RHS member. | Introduce X. Publish Y and its relationship to X together. |
+| `[bad,T,I]; [Y,T,I];` | Invalid; `uuid_invalid` on the first Statement. | Skip that Statement. Introduce Y. Replacing the Sequence header’s `7` with `bad` in the valid control instead yields `header_invalid` on the header and no effects. |
+| `[X,T,I]; [Y,T,I]; [Z,T,[document,"unfinished; text` followed by end of envelope, with no closing delimiters | Invalid; `framing_invalid` on the third Statement. | Introduce X and Y. Stop at the envelope boundary. Resume with the next independent envelope. |
+| `[X,T,[document,"paper",B]]; [Y,T,I];` where B is the byte sequence `1F 04 01 3B` in hex | Invalid encoding; `encoding_unknown` on B. | Unassigned type 04 has a one-byte payload here. Preserve it as opaque, introduce X and Y, and consume the embedded semicolon as payload data. |
+| `[X,T,I]; [Y,T,[document,"paper",B]]; [Z,T,I];` where B begins with bytes `1F 23` and its extent is unknown | Invalid encoding; `encoding_unknown` on B and `framing_invalid` on the second Statement. | Introduce X only. Stop at the envelope boundary and resume with the next independent envelope. |
