@@ -10,7 +10,7 @@ See the top-level [`README.md`](../README.md) file of this repo for more details
 
 | **Document** | **Purpose** |
 | ------------ | ----------- |
-| [`the-agents-shared-cognition-protocol.md`](./the-agents-shared-cognition-protocol.md) | Master specification outlining the ASCP architecture, layered model, and coordination primitives |
+| [`the-agents-shared-cognition-protocol.md`](./the-agents-shared-cognition-protocol.md) | Informational entry point to the ASCP architecture, coordination primitives, and layers, with a guide to the companion specifications |
 | [`ascp-terminology-primer.md`](./ascp-terminology-primer.md) | Canonical terms, definitions, and shared language used across the specifications |
 | [`ascp-stack.md`](./ascp-stack.md) | Layered stack overview and how the ASCP documents map to each layer |
 | [`ascp-artipoint-grammar-a-structure.md`](./ascp-artipoint-grammar-a-structure.md) | Defines the common syntax for Artipoint Expressions, Articulation Statements, and Articulation Sequences; semantic interpretation belongs to Layer 3 |
