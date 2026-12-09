@@ -163,7 +163,7 @@ artipoint-expression = "[" uuid "," timestamp "," articulation-pattern "]"
 
 **Fields:**
 
-- **uuid**: RFC-4122 compliant universally unique identifier for this Artipoint
+- **uuid**: A UUIDv7 ([RFC 9562, Section 5.7](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7)) identifying the Statement and any Artipoint it introduces.
 - **timestamp**: This contains the RFC 3339 UTC timestamp for the time of articulation.
 - **articulation-pattern**: One of four supported articulation patterns (see below)
 
@@ -280,7 +280,7 @@ annotation = uuidReference "." attribute-list
 
 ```
 
-Applies new Attributes or updates existing Attributes onto an existing Artipoint. Used for modification, enrichment, or contextual update to prior context. Annotations and operators on them are fully explained in the **Artipoint Annotation Attributes** section.
+The subject of an Annotation **MUST** be an Artipoint. Its attributes apply to the Artipoint identified by the subject UUID. Used for modification, enrichment, or contextual update to prior context. Annotations and operators on them are fully explained in the **Artipoint Annotation Attributes** section.
 
 ## **6.3 Connection**
 
@@ -388,7 +388,7 @@ Verb-operators declare **coordination relationships** between Artipoints through
 
 Layer-3 interpretation of operator declarations proceeds through three deterministic, sequential phases, each building upon the output of the previous:
 
-1. **DAG Derivation:** Interpret all Articulation Statements in canonical log order to derive the immutable coordination DAG. This phase derives nodes and structural edges from Layer-2 representations and relationship declarations. Output: a complete, append-only derived DAG that cannot be modified by subsequent articulations or phases.
+1. **DAG Derivation:** For the log prefix being evaluated, derive canonical nodes from Layer-2 representations and accept hierarchical edges in canonical declaration order according to §8.4.2. The resulting DAG is the input to forest projection.
 2. **Hierarchical Forest Projection:** Interpret hierarchical operators in log order to project a "forest of trees" structure from the DAG. This phase organizes canonical nodes into parent–child relationships and determines occurrence placement within the forest. Output: a hierarchical forest where each canonical node may have multiple occurrences across different tree positions. This projection depends entirely on Phase 1's DAG and establishes the structural hierarchy for Phase 3.
 3. **Visibility and Masking Application:** Apply visibility and masking rules from Sibling Displacement Behavior (SDB) operators in log order. This phase determines which occurrences remain visible, which are masked, and which are superseded based on operator interpretation constraints. Output: final visibility state for each occurrence. This phase depends on Phase 2's forest structure and does not modify the DAG or forest topology—only visibility.
 
@@ -398,7 +398,7 @@ No phase backtracks or modifies earlier results.
 
 ### 8.3.1 Hierarchal Operators
 
-A hierarchical operator establishes a parent–child relationship between two canonical nodes. Hierarchical edges are append-only and immutable.
+A hierarchical operator declares a candidate parent–child relationship between canonical nodes.
 
 For an articulation:
 
@@ -406,7 +406,7 @@ For an articulation:
 [LHS] <hierarchical-operator> {RHS};
 ```
 
-a directed parent→child edge MUST be derived according to the following table of hierarchical operators:
+the interpreter MUST determine the parent and child for each RHS member according to the following table and apply the edge acceptance rule in §8.4.2.
 
 | Operator    | Type                 | Hierarchy Effect                       |
 | ----------- | -------------------- | -------------------------------------- |
@@ -444,11 +444,13 @@ However, the same canonical node may appear as multiple distinct occurrences in 
 
 ### 8.4.2 Forest Construction Algorithm
 
-The structural projection MUST be constructed deterministically by iterating through each hierarchical operator in canonical log order (as defined in §9) and executing the following steps for each operator:
+Process hierarchical declarations in canonical log order (§9). Evaluate each RHS member independently. For each candidate parent→child edge whose endpoints resolve to Artipoints in the log prefix being evaluated:
 
-1. Extract the LHS and RHS Artipoints from the operator statement.
-2. Apply the operator's hierarchical interpretation constraint (as defined in §8.3.1) to derive parent→child occurrence relationships.
-3. Materialize each derived relationship by creating or updating the corresponding parent and child occurrences in the forest.
+1. Determine the parent and child according to §8.3.1.
+2. If the parent and child identify the same Artipoint, or if the child already reaches the parent through previously accepted hierarchical edges, the interpreter **MUST** omit the hierarchical effect for that member.
+3. Otherwise, accept the edge in the canonical hierarchy.
+
+Project the accepted edges into forest occurrences. The reachability test uses Artipoint identities before projection, so a child may have several parents. Omitting an edge preserves the authored declaration, the Artipoint introduced by a Construction, and the independent evaluation of its other members. Section 9.4 governs unresolved endpoints.
 
 This construction phase is deterministic because it depends **solely** on hierarchical operator interpretation constraints applied in canonical log order. The algorithm is **explicitly unaffected** by Sibling Displacement Behavior (SDB) rules, which are applied only during the subsequent visibility evaluation phase (§8.5).
 
@@ -464,7 +466,7 @@ Implementations MAY optionally introduce a virtual root occurrence in the view p
 
 ## 8.5 Sibling Displacement Behavior (SDB)
 
-Sibling Displacement Behavior defines visibility rules among sibling occurrences under a visible parent occurrence.
+Visibility is evaluated for the direct children of each parent occurrence. A parent can hide a child through removal, and one sibling can displace another through replacement.
 
 ### 8.5.1 Definition of Siblings
 
@@ -475,7 +477,7 @@ Two occurrences are siblings if and only if:
 
 Sibling Displacement Behavior (SDB) evaluation is performed for all parent occurrences in the forest during visibility computation. Whether a parent occurrence is itself ultimately visible does not affect the evaluation of SDB among its children.
 
-Displacement evaluation MUST occur only among direct sibling occurrences under the same parent occurrence.
+Displacement by `replaces` MUST be evaluated only among distinct direct siblings under the same parent occurrence.
 
 ### 8.5.2 SDB-Capable Operators
 
@@ -494,7 +496,7 @@ For an articulation:
 [A] replaces {B};
 ```
 
-For every parent occurrence P where P has both child occurrences A and B, the occurrence of B under P MUST be hidden.
+For every parent occurrence P where A and B are distinct direct siblings, this declaration masks B under P, subject to the log-order rule in §8.5.5.
 
 Hiding applies only within that specific parent occurrence and MUST NOT propagate to other occurrences of B under different parents.
 
@@ -512,14 +514,10 @@ The child occurrence of C under P MUST be hidden. No hierarchical edges are dele
 
 Visibility is computed deterministically for every occurrence in the projected forest, using canonical log order as the sole authority.
 
-For each parent occurrence P, and for each child occurrence C under P:
+For each parent occurrence P and each direct child occurrence C under P, C is hidden under P if and only if either condition holds:
 
-C is hidden if and only if there exists a sibling occurrence D under P such that:
-
-1. An SDB-capable articulation declares that D displaces C; and
-2. That articulation appears later in canonical log order than any articulation declaring C displaces D.
-
-Displacement evaluation applies only among direct sibling occurrences under the same parent occurrence and is evaluated deterministically using canonical log order.
+1. An applicable `P removes {C}` declaration hides C under P (§8.5.4).
+2. C has a distinct sibling D under P, and the latest `replaces` declaration in canonical log order between C and D is `D replaces {C}` (§8.5.3).
 
 If a child occurrence C is hidden, the subtree rooted at C remains navigable in the view. Visibility flags for nodes within that subtree are still computed independently by SDB rules and MUST NOT be forcibly overridden by parent visibility.
 
@@ -527,7 +525,7 @@ Visibility evaluation MUST NOT modify derived nodes, derived edges, or forest to
 
 ## 8.6 Detailed Description of each Operator
 
-The operators described below appear within **Articulation Statements** as defined in Section 5. Each operator follows the same invariant pattern: articulation declares relationships for Layer-3 interpretation, while any supersession or exclusion behavior is applied only during interpretation and only among sibling occurrences within the projected forest as defined in Section 8.5.
+The operators described below appear within **Articulation Statements** as defined in Section 5. Layer-3 evaluates visibility in the projected forest as specified in §8.5. Removal acts on a direct child of the addressed parent. Replacement acts between distinct siblings under a common parent occurrence.
 
 For clarity, the examples in the subsections below show individual articulation statements. In practice, per the grammar defined in Section 5.1, all such statements appear within an enclosing `articulation-sequence` that includes a `sequence-header` as defined in Section 5.3.
 
@@ -550,7 +548,7 @@ Example:
 
 ### 8.6.2 replaces
 
-The RHS remains part of the derived coordination DAG but MUST be hidden under any parent occurrence where both LHS and RHS occur as sibling children.
+The RHS remains part of the derived coordination DAG. Where LHS and RHS occur as distinct direct siblings, §8.5.5 determines which occurrence is masked.
 
 Example:
 
@@ -702,17 +700,17 @@ This section does **not** define operator forms, scope rules, or Scoped Displace
 All Articulation Statements MUST be interpreted **strictly in the order they are received from Layer-0 log replay**.
 
 - Layer-0 log order is the **sole authoritative ordering source** for Layer-3 interpretation of Layer-2 Articulation Statements.
-- Implementations MUST NOT reorder, buffer, batch, delay, speculate on, or retroactively reinterpret Articulation Statements.
+- Implementations MUST admit Statements in canonical replay order. Deferred effects follow §9.4.
 - Within a single Articulation Sequence, Articulation Statements MUST be interpreted **in sequence order**.
 
 Metadata — including timestamps, UUID values (including UUIDv7), payload contents, or operator types — MUST NOT be used to alter interpretation order.
 
 ## **9.2 Append-Only Replay Rules**
 
-Interpretation of Articulation Statements is **monotonic and append-only**.
+Replay preserves the authored history of each log prefix.
 
 - Each Articulation Statement is interpreted exactly once, at the time it is encountered during replay.
-- No previously derived representation or interpretation result may be undone, reordered, or reinterpreted due to later statements.
+- The interpretation of a fixed prefix is stable. A later prefix may resolve a deferred reference and yield a different current hierarchy under §9.4.
 - All evolution of meaning, relevance, or activation is expressed solely by the addition of new Articulation Statements.
 
 This model ensures that interpretation is **prefix-deterministic**: given the same ordered prefix of a channel log, all conforming implementations MUST derive identical representation and interpretation results for that prefix.
@@ -732,7 +730,7 @@ Articulation Statements MAY reference UUIDs that have not yet been observed duri
 
 - Such references MUST be admitted and recorded without buffering or rejection.
 - Any Layer-3 interpretation that depends on an unresolved Artipoint MUST be deferred until that Artipoint becomes resolvable through later replay.
-- Deferred interpretation MUST NOT retroactively reorder or invalidate prior interpretation results.
+- For each log prefix, the accepted hierarchy **MUST** equal the result of applying §8.4.2 to the declarations whose endpoints resolve in that prefix, in their original canonical order. Resolving a deferred reference retains the declaration’s original precedence, including over a later declaration whose endpoints resolved sooner.
 
 This rule enables deterministic local-first operation under out-of-order delivery and partial replication.
 
@@ -742,6 +740,8 @@ Duplicate or repeated Articulation Statements MAY appear in the log.
 
 - Repetition MUST NOT alter the derived structure or interpretation beyond the first applicable articulation.
 - Historical duplication MUST be preserved as part of the immutable record, even when semantically redundant.
+
+Independently authored Connections with distinct Statement UUIDs remain separately addressable in the history, even when they declare the same relationship.
 
 Idempotency is defined relative to **prior replayed history**, not by global deduplication or speculative analysis.
 
@@ -823,7 +823,7 @@ Because these identifiers participate directly in Layer-3 DAG derivation, causal
 
 ### **11.1 UUID Version Requirement**
 
-UUIDs is ASCP are defined based on RFC-4122, but they **MUST** be generated as **UUID version 7** (time-ordered, Unix epoch milliseconds + randomness) as defined in \[IETF draft-peabody-dispatch-new-uuid-format].
+ASCP UUIDs **MUST** be generated as UUID version 7 as defined in [RFC 9562, Section 5.7](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7).
 
 ```
 550e8400-e29b-41d4-a716-446655440000
@@ -1674,7 +1674,7 @@ Use the following decision table to produce identical outcomes across implementa
 | **E2**  | Unknown **typedBlock** prefix (e.g., foo:{...})                        | Keep payload opaque; treat instantiation valid                                                                | payload\_type\_unknown |
 | **E3**  | **Malformed attributes**(cannot parse key op value)                    | Ignore offending attribute(s) only                                                                            | attr\_malformed        |
 | **E4**  | **Invalid UUID syntax** in any reference                               | Do not create edges involving invalid UUID; instantiation (if present) remains                                | uuid\_invalid          |
-| **E5**  | **Reference to non‑existent UUID** (not observed yet or never will be) | Create **dangling reference** entry; edge materializes if/when target arrives                                 | uuid\_unresolved       |
+| **E5**  | **Reference to non‑existent UUID** (not observed yet or never will be) | Record the unresolved reference; when the target resolves, evaluate the declared effect under §9.4                                 | uuid\_unresolved       |
 | **E6**  | **Timestamp missing/invalid**                                          | Report diagnostic; process normally.                                                                          | ts\_invalid            |
 | **E7**  | replaces target **invalid or unresolved**                              | No displacement applied; source remains ordinary node                                                         | mask\_target\_invalid  |
 | **E8**  | adds/removes on **non‑collection** LHS                                 | Treat as **no‑op**                                                                                            | op\_context\_invalid   |
@@ -1685,11 +1685,11 @@ Use the following decision table to produce identical outcomes across implementa
 
 ## D.4 Masking & Supersession Determinism
 
-- `replaces` produces Sibling Displacement Behavior (SDB). For any parent occurrence P where both LHS and RHS occur as sibling children, the RHS occurrence under P is hidden.
+- `replaces` produces Sibling Displacement Behavior (SDB). For distinct siblings under a common parent occurrence, apply the pairwise log-order rule in §8.5.5.
 - `promotes` does not produce masking or displacement effects.
 - `removes` hides only the specific child occurrence of RHS under the addressed LHS parent occurrence.
 
-Masking is determined solely by hierarchical sibling relationships within the projected forest and canonical log order. No masking effect alters derived nodes or edges.
+Evaluate removal and replacement independently for each parent occurrence as specified in §8.5.5. Masking preserves the derived nodes and edges.
 
 ## D.5 Diagnostics (SHOULD)
 

@@ -56,7 +56,7 @@ Unless otherwise qualified, the term *Artipoint* refers to this semantic concept
 
 An **Artipoint Expression** is the Layer-2 grammatical representation of an Artipoint, as defined by the ASCP Artipoint Grammar.
 
-An Artipoint Expression encodes the structural fields necessary to represent an Artipoint, including its identifier, timestamp, and articulation pattern. It is a representation *of* an Artipoint, not an act of articulation itself.
+An Artipoint Expression encodes the structural fields necessary to represent an Artipoint, including its identifier, timestamp, and articulation pattern. A reference to an Artipoint uses the UUID of the Statement that introduced it.
 
 Artipoint Expressions are purely structural artifacts. They do not carry cryptographic guarantees, imply trust or authority, or define visibility or distribution. Those concerns are addressed by lower protocol layers.
 
