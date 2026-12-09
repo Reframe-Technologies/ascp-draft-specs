@@ -1245,7 +1245,7 @@ Furthermore, Grammar-level constructs (e.g., membership declarations, Keyframe a
 
 Keyframes are expressed as Layer-2 Artipoints rather than as Layer-1 protocol messages for two primary reasons: **auditability** and **composability**.
 
-First, Keyframes must be durable, inspectable objects in the shared DAG of Artipoints. Treating them as Grammar-level constructs ensures that key lifecycle events (initialization, rotation, supersession) are recorded in the same immutable, link-addressable structure as all other collaborative context. This fits the Cortex Layer’s design goal of treating all contributions—human or agentic—as addressable knowledge objects.
+First, Keyframes must be durable, inspectable objects in the shared DAG of Artipoints. Treating them as Grammar-level constructs ensures that key lifecycle events (initialization, rotation, supersession) are recorded in the same immutable, link-addressable structure as all other collaborative context.
 
 Second, expressing Keyframes at the Grammar layer allows them to be composed with other Artipoint types: governance policy, membership changes, Channel declarations, and other semantic structures. Layer-3 evaluators can then compute the effective cryptographic configuration by walking the DAG and determining the active Keyframe in context. From this evaluation, Layer-3 provisions Layer-1 with the key table, active Keyframe kid, and permitted algorithms. This separation ensures that cryptographic actions remain driven by semantic meaning, while Layer-1 continues to operate purely on JOSE payloads and provisioned keys.
 

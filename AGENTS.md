@@ -9,7 +9,8 @@ Top-level docs (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.
 - Holds the formal ASCP protocol specification suite. Start with `specs/README.md` for the index and reading order. Place protocol requirements in the specification that owns the behavior and use precise technical prose.
 - For any file under `specs/`, `specs/AGENTS.md` takes precedence over this top-level guide on drafting, editing, structure, and review matters, including source-of-truth boundaries, normative/informative separation, extensibility, naming, and security/privacy review.
 - Place new specifications here and follow existing naming patterns like `ascp-<topic>.md`.
-- When adding or updating a spec, also update `specs/README.md` and ensure the master spec references remain consistent. When adding or substantially revising a protocol-facing spec, review it against the acceptance criteria in `specs/AGENTS.md`, including any relevant `Security Considerations`, `IANA Considerations`, `Privacy Considerations`, and `Operational Considerations`.
+- `specs/README.md` indexes the specification suite and gives its recommended reading order. Update it when a specification is added, removed, renamed, or moved, when its responsibility materially changes, or when the recommended reading order changes. Describe each specification at the level needed to help readers choose it. Routine revisions within an existing specification require no index edit.
+- Keep the master specification references consistent. When adding or substantially revising a protocol-facing spec, review it against the acceptance criteria in `specs/AGENTS.md`, including any relevant `Security Considerations`, `IANA Considerations`, `Privacy Considerations`, and `Operational Considerations`.
 
 ### `issues/`
 

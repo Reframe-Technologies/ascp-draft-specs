@@ -969,9 +969,8 @@ In the future we could/should add sections covering:
 ```ebnf
 ; Artipoint Grammar Definition (ABNF)
 ; -----------------------------------
-; This grammar captures the syntax of Artipoints Expressions for
-; structured, immutable cognitive statements within the Cortex Layer
-; of the ASCP (Agent Shared Cognition Protocol).
+; Layer-2 syntax for ASCP Artipoint Expressions, Articulation Statements,
+; and Articulation Sequences.
 
 ; Core definitions cover:
 ; - Artipoint Expression structure
