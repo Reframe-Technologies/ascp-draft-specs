@@ -4,8 +4,8 @@
 
 **Public Comment Draft -** *Request for community review and collaboration*
 
-Version: 0.62 — Informational (Pre-RFC Working Draft)
-May 2026
+Version: 0.63 — Informational (Pre-RFC Working Draft)
+December 2026
 
 **Editors:** Jeffrey Szczepanski, Reframe Technologies, Inc.; contributors
 
@@ -235,7 +235,7 @@ A reversible binary encoding that transforms JOSE compact serialization into a m
 
 **JOSE**
 
-The family of standards for signing and encryption objects (e.g., JWS, JWE, JWK, JWT). ALSP treats Layer-1 JOSE payloads as opaque, but uses JOSE structures for it's own protocol operations.
+The family of standards for signing and encryption objects (e.g., JWS, JWE, JWK, JWT). ALSP treats Layer-1 JOSE payloads as opaque, but uses JOSE structures for its own protocol operations.
 
 **JWS**
 
@@ -1995,7 +1995,7 @@ ascp:<type>:<uuid>
 - `ascp:cak:<uuid>` - References a keyframe-bound Channel Access Key for Channel Log replication admission
   - Used in JWS protected headers for Channel Access Proofs (CAP)
   - Resolved from validated ASCP channel discovery metadata.
-  - References the Ed25519 public Channel Access Key (CAK) used for for the specific channel
+  - References the Ed25519 public Channel Access Key (CAK) used for the specific channel
 
 ## **13.2 Resolution Rules**
 
@@ -2345,7 +2345,7 @@ Transport-level failures (e.g., WebSocket disconnects, TLS alerts, timeouts) are
 | invalid\_auth        | YES                                                    | Certificate does not match claimed identity or is untrusted.                                   |
 | unauthorized         | NO unless it appears to be a DoS attack                | The peer is not admitted to synchronize the requested channel                                  |
 | hash\_mismatch       | NO unless it appears to be a DoS attack                | A validation SHA-256 hash mismatch has occurred and this implies log divergence.               |
-| stale\_timestamp     | NO unless it appears to be a DoS attack                | The message was rejected due to the timestamp being out-of -range. Replay attack is suspected. |
+| stale\_timestamp     | NO unless it appears to be a DoS attack                | The message was rejected due to the timestamp being out of range. Replay attack is suspected. |
 | protocol\_violation  | YES                                                    | Message structure or sequence violated ALSP semantics.                                         |
 | unsupported\_version | YES - after session authentication, otherwise OPTIONAL | Peer sent an incompatible message format or spec version.                                      |
 | payload\_too\_large  | NO unless it appears to be a DoS attack                | Message exceeds max\_alsp\_length or violates buffer constraints.                              |
