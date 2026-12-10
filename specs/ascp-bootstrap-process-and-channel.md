@@ -414,7 +414,7 @@ The decrypted BKP payload **MUST** be a JSON object with the following schema:
 - **`type`:** **MUST** be `"bootstrap-key-package"`.
 - **`version`:** **MUST** be `"1.0"`.
 - **`scope`:** **MUST** be `"ascp:channel:@references"`.
-- **`keys`:** A nonempty array of plaintext Channel Key Envelopes (CKEs) conforming to *ASCP Trust and Identity Architecture §8.3.2*, in the epoch order specified in Section 10.4.2.
+- **`keys`:** A nonempty array of plaintext Channel Key Envelopes (CKEs) conforming to *ASCP Trust and Identity Architecture §8.3.1*, in the epoch order specified in Section 10.4.2.
 - **`ordering`:** **MUST** be the literal string `"oldest-first"`.
 - **`active_index`:** **MUST** be an integer in the range `0 <= active_index < keys.length` identifying the active epoch. Senders **SHOULD** use this epoch when encrypting new `@references` entries with bootstrap key identifiers.
 
