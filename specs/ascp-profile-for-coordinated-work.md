@@ -329,7 +329,7 @@ An implementation claiming Commitment Producer conformance:
 
 A Materializer:
 
-- **MUST** apply ASCP operator semantics and scoped displacement behavior consistently, and
+- **MUST** apply ASCP operator semantics and Sibling Displacement Behavior (SDB) consistently, and
 - **SHOULD** support the derived semantic structures defined in Section 9.
 
 # **11. Related Work, Precedent, and Design Lineage**
