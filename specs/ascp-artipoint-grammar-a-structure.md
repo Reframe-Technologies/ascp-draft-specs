@@ -2,8 +2,8 @@
 
 **Public Comment Draft -** *Request for community review and collaboration*
 
-Version: 0.80 — Informational (Pre-RFC Working Draft)
-May 2026
+Version: 0.85 — Informational (Pre-RFC Working Draft)
+December 2026
 
 **Editors:** Jeffrey Szczepanski, Reframe Technologies, Inc.; contributors
 
@@ -129,7 +129,7 @@ Because Artipoints capture the persistent cognitive substrate rather than dynami
 ```clike
 { 1234, 018e8c5a-3b2f-7890-abcd-ef1234567890,
   [ 018e8c5a-4d12-7a3c-9f2e-8b7c6d5a4321, 2024-03-15T14:30:22.123Z,
-    [ "bookmark",
+    [ bookmark,
     "Attention Mechanisms in Transformer Models",
     uri:"https://arxiv.org/abs/2023.12345" ]
   ] supports <relevant-stream-uuid>;
@@ -270,7 +270,7 @@ instantiation = "[" artipoint-type "," label "," payload "]" [ "." attribute-lis
 
 Declares a typed and labeled unit of meaning with an embedded or referenced payload.
 
-- **type**: A semantic label like "task", "doc", "stream", etc. Types are not reserved keywords; they are open-ended domain vocabulary. New types MAY be introduced by an implementation to suit application-specific needs. Common types are defined in the Default Symbol Dictionary for efficient encoding, but implementations are not constrained to this set.
+- **type**: An unquoted identifier such as `task`, `task_state`, or `channel-ref`. The first character is an ASCII letter. Each subsequent character is an ASCII letter, digit, period, underscore, or hyphen. Types are not reserved keywords; they are open-ended domain vocabulary. New types MAY be introduced by an implementation to suit application-specific needs. Common types are defined in the Default Symbol Dictionary for efficient encoding, but implementations are not constrained to this set.
 - **label**: A human-readable title or descriptive caption. Implementations **MAY** display this in a manner similar to how the title of browser bookmark is typically rendered.
 - **payload**: The main content—can be a typed embedded inline structure (ie: typedBlock), literal numeric value using various encodings, or an ordinary quoted UTF-8 string which would typically be a URL.
 - **attribute-list**: Optional semantic metadata. See the section on Artipoint Attributes.
@@ -400,7 +400,7 @@ No phase backtracks or modifies earlier results.
 
 ## 8.3 Operator Taxonomy
 
-### 8.3.1 Hierarchal Operators
+### 8.3.1 Hierarchical Operators
 
 A hierarchical operator declares a candidate parent–child relationship between canonical nodes.
 
@@ -1064,7 +1064,7 @@ dot            = OWS "." OWS
 end-of-line    = CRLF / LF / CR
 
 ; ----- Identifiers -----
-artipoint-type = ALPHA *(ALPHA / DIGIT / ".")   ; Fully extensible
+artipoint-type = ALPHA *(ALPHA / DIGIT / "." / "_" / "-")   ; Fully extensible
 class          = ALPHA *(ALPHA / DIGIT / ".")
 key            = ALPHA *(ALPHA / DIGIT / "-" / "_")
 label          = quoted-string
@@ -1567,7 +1567,7 @@ The DSD v1 organizes tokens into functional ranges to enable efficient lookup an
 | 0x27       | **document**    |
 | 0x28       | **comment**     |
 | 0x29       | **decision**    |
-| 0x2A-0x03F | Reserved Future |
+| 0x2A-0x3F  | Reserved Future |
 
 #### **Typed-Block Prefixes (0x40–0x5F)**
 
