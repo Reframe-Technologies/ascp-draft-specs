@@ -4,8 +4,8 @@
 
 **Public Comment Draft -** *Request for community review and collaboration*
 
-Version: 0.60 — Informational (Pre-RFC Working Draft)
-May 2026
+Version: 0.61 — Informational (Pre-RFC Working Draft)
+December 2026
 
 **Editors:** Jeffrey Szczepanski, Reframe Technologies, Inc.; contributors
 
@@ -275,7 +275,7 @@ Layer-1 **MUST**:
 - parse the JWS Compact Serialization form and validate it has exactly three base64url segments (`header.payload.signature`),
 - base64url-decode the protected header and validate it is valid JSON,
 - require the protected header to include at least `alg`, `kid`, and `typ`,
-- require `typ` to indicate a JWS-bearing ASCP envelope (see §6.3.4),
+- require `typ` to indicate a JWS-bearing ASCP envelope (see §6.3.3),
 - select the verification key using the JOSE `kid` value (see §6.4),
 - verify the JWS signature according to the `alg` header,
 - reject any envelope with a missing, malformed, or unresolvable `kid`,
@@ -301,7 +301,7 @@ Layer-1 **MUST**:
 - parse the JWE Compact Serialization form and validate it has exactly five base64url segments (`header.encrypted-key.iv.ciphertext.tag`),
 - base64url-decode the protected header and validate it is valid JSON,
 - require the protected header to include at least `alg`, `enc`, `kid`, and `typ`,
-- require `typ` to indicate a JWE-wrapped ASCP envelope (see §6.3.4),
+- require `typ` to indicate a JWE-wrapped ASCP envelope (see §6.3.3),
 - require `enc` to be a permitted content encryption algorithm (§6.3.2),
 - require `alg` to be permitted for the specific envelope profile in use (see below),
 - select the decryption key using `kid` (see §6.4),
@@ -347,7 +347,7 @@ The Channel Encoder **MUST** generate a fresh, cryptographically random IV for e
 
 The Channel Decoder **MUST** validate that an IV is present and correctly formed as part of the JWE Compact Serialization and **MUST** reject any envelope for which authenticated decryption fails.
 
-### **6.3.4 JOSE Header Requirements**
+### **6.3.3 JOSE Header Requirements**
 
 All ASCP Channel envelopes **MUST** conform to the following JOSE header requirements (per **RFC 7515**, **RFC 7516**, and **RFC 7517**):
 
@@ -357,11 +357,11 @@ All ASCP Channel envelopes **MUST** conform to the following JOSE header require
   - `"ascp+jws"` for JWS-only envelopes,
   - `"ascp+jws+jwe"` for JWE-wrapped JWS envelopes.
 
-For JWE envelopes, `enc` **MUST** be present and `zip` **MAY** be present to enable JWE Deflate compression per Appendix B.
+For JWE envelopes, `enc` **MUST** be present and `zip` **MAY** be present to enable JWE Deflate compression per Appendix A.
 
 Header validation errors **MUST** result in envelope rejection for Layer-2 handoff. (Layer-0 log retention is outside this section.)
 
-### **6.3.5 Summary of JOSE Usage in ASCP Layer-1**
+### **6.3.4 Summary of JOSE Usage in ASCP Layer-1**
 
 | Use Case                           | Protocol | Format                | Key Material Selected via `kid`                                                   |
 | ---------------------------------- | -------- | --------------------- | --------------------------------------------------------------------------------- |
@@ -635,7 +635,7 @@ The following JOSE header fields are used by ASCP Channel Envelopes:
 
 - `alg`: REQUIRED. Must be `"dir"`.
 - `enc`: REQUIRED. Must be `"A256GCM"`.
-- `zip`: OPTIONAL. Indicates payload compression if present (see Appendix B).
+- `zip`: OPTIONAL. Indicates payload compression if present (see Appendix A).
 
 Layer-1 MUST reject envelopes missing required fields or containing structurally invalid headers.
 
@@ -850,7 +850,7 @@ If the Channel’s configuration indicates encryption is enabled, Layer-1 MUST e
   - `alg`: `"dir"`
   - `enc`: `"A256GCM"`
   - `kid`: `"ascp:keyframe:<uuid>"`
-  - `zip`: `"DEF"` (optional, if compression is applied - See Appendix B)
+  - `zip`: `"DEF"` (optional, if compression is applied - See Appendix A)
 - Initialization Vector (IV) generation and validation MUST conform to Section 6.3.2.
 - Encryption MUST use the active Channel AES Key selected via `kid`.
 
@@ -1136,39 +1136,35 @@ Josefsson, S., *The Base16, Base32, and Base64 Data Encodings*, RFC 4648, Octobe
 
 **ALSP Specification**
 
-Reframe Systems, *ASCP Log-Sync Protocol (ALSP)*, current version.
+Reframe Technologies, Inc., *ASCP Log-Sync Protocol (ALSP)*, current version.
 
 (Referenced for Layer-0 replication semantics and immutability model.)
 
 **ASCP Trust and Identity Architecture**
 
-Reframe Systems, *ASCP Trust & Identity Specification*, current version.
+Reframe Technologies, Inc., *ASCP Trust & Identity Specification*, current version.
 
 (Referenced for identity certificates and governance semantics.)
 
 **ASCP Governance and Access Control**
 
-Reframe Systems, *ASCP Governance Specification*, current version.
+Reframe Technologies, Inc., *ASCP Governance Specification*, current version.
 
 (Referenced for membership evaluation and policy semantics.)
 
 **ASCP Grammar Specification**
 
-Reframe Systems, *ASCP Artipoint Grammar & Structure*, current version.
+Reframe Technologies, Inc., *ASCP Artipoint Grammar & Structure*, current version.
 
 (Referenced for Channel, Keyframe, and envelope attribute types.)
 
-# **Appendix A — Examples (Informative)**
-
-(TBD)
-
-# **Appendix B. Compression Considerations**
+# **Appendix A. Compression Considerations**
 
 This appendix provides guidance on the use of payload compression in ASCP Channel Envelopes. Compression is not required for protocol correctness and is not part of the core cryptographic or structural requirements of the Channel Codec.
 
 All normative envelope format, cryptographic, and processing requirements are defined in Sections 6, 8, and 11.
 
-## **B.1 Compression Overview**
+## **A.1 Compression Overview**
 
 ASCP Channel Envelopes MAY apply payload compression using JOSE-supported mechanisms prior to cryptographic processing. Compression is intended as an **optional optimization** to reduce envelope size in environments where bandwidth, storage, or replication cost is a concern.
 
@@ -1180,7 +1176,7 @@ Compression is orthogonal to encryption. When both compression and encryption ar
 2. Compress the serialized JWS (optional)
 3. Encrypt the possibly compressed JWS using JWE (optional)
 
-## **B.2 Supported Compression Mechanism**
+## **A.2 Supported Compression Mechanism**
 
 When compression is used, the JOSE `"zip"` header parameter is used as defined in **RFC 7516 §4.1.3**.
 
@@ -1190,7 +1186,7 @@ The only compression algorithm currently defined for ASCP Channel Envelopes is:
 
 Other compression algorithms are not defined by this specification.
 
-## **B.3 When Compression May Be Appropriate**
+## **A.3 When Compression May Be Appropriate**
 
 Compression may be beneficial when:
 
@@ -1202,7 +1198,7 @@ Compression is generally **not beneficial** for small payloads, where compressio
 
 Implementations are encouraged to consider compression heuristics appropriate to their environment and usage patterns.
 
-## **B.4 Compression Thresholds**
+## **A.4 Compression Thresholds**
 
 Some implementations may choose to apply compression only when the serialized payload exceeds a certain size threshold.
 
@@ -1217,7 +1213,7 @@ Implementations MAY:
 
 No specific threshold is required or recommended by this specification.
 
-## **B.5 Security Considerations**
+## **A.5 Security Considerations**
 
 Compression introduces potential security considerations, particularly when combined with encryption.
 
@@ -1225,23 +1221,23 @@ Implementations SHOULD be aware of known classes of attacks that exploit compres
 
 Because ASCP Channel payloads consist of structured articulation data rather than attacker-supplied interactive content, the practical risk profile may differ from web-based protocols. Nonetheless, compression SHOULD be treated as an optional optimization rather than a default requirement.
 
-## **B.6 Interoperability Notes**
+## **A.6 Interoperability Notes**
 
 Compression support is optional. Implementations that do not support compression MUST reject envelopes that specify an unsupported `"zip"` value.
 
 Implementations that support compression MUST correctly process both compressed and uncompressed envelopes.
 
-# **Appendix C — Rationale & Design Notes**
+# **Appendix B — Rationale & Design Notes**
 
 This informative only appendix provides additional context on several architectural choices made in the ASCP Channels design. These notes are non-normative and are intended to aid reviewers, implementers, and designers in understanding the motivations behind the Layer-1 protocol structure.
 
-## **C.1 Why Channels Do Not Parse Grammar**
+## **B.1 Why Channels Do Not Parse Grammar**
 
 Layer-1 intentionally treats all payloads as opaque and refrains from parsing the ASCP Artipoint Grammar. This separation is essential for stability, forward compatibility, and security. Grammar definitions evolve over time as ASCP’s semantic layer matures, and tying cryptographic envelope handling to any particular grammar structure would bind Channel implementations to specific syntax, schema, or semantic conventions.
 
 Furthermore, Grammar-level constructs (e.g., membership declarations, Keyframe attributes, RACI roles, or rich semantic annotations) are evaluated by Layer-3 governance logic. Channels must not interpret these constructs, and attempting to do so would risk embedding policy or authorization logic into the cryptographic transport layer. By restricting Layer-1 to JOSE envelope handling and externally provisioned key material, Channels remain independent of semantic evolution, promote interoperability across heterogeneous deployments, and keep security reasoning centered around JOSE, identity certificates, and Keyframes.
 
-## **C.2 Why Keyframes Are Expressed in Grammar**
+## **B.2 Why Keyframes Are Expressed in Grammar**
 
 Keyframes are expressed as Layer-2 Artipoints rather than as Layer-1 protocol messages for two primary reasons: **auditability** and **composability**.
 
@@ -1249,7 +1245,7 @@ First, Keyframes must be durable, inspectable objects in the shared DAG of Artip
 
 Second, expressing Keyframes at the Grammar layer allows them to be composed with other Artipoint types: governance policy, membership changes, Channel declarations, and other semantic structures. Layer-3 evaluators can then compute the effective cryptographic configuration by walking the DAG and determining the active Keyframe in context. From this evaluation, Layer-3 provisions Layer-1 with the key table, active Keyframe kid, and permitted algorithms. This separation ensures that cryptographic actions remain driven by semantic meaning, while Layer-1 continues to operate purely on JOSE payloads and provisioned keys.
 
-## **C.3 Notes on Future Extensions**
+## **B.3 Notes on Future Extensions**
 
 The Channels layer is designed to accommodate future cryptographic and structural enhancements without requiring a redesign of the protocol. Possible areas of extension include:
 
@@ -1269,7 +1265,7 @@ The ASCP stack anticipates long-term upgrades to post-quantum signature and key 
 
 Some use cases may require layered or nested encryption, dual-signature models, or specialized Channels for compliance-driven workflows. These can be added as additional Channel types or envelope profiles while retaining the core Layer-1 machinery.
 
-## **C.4 Comparison to Related Protocols**
+## **B.4 Comparison to Related Protocols**
 
 ASCP Channels share design DNA with several existing secure messaging and transport systems but differ in key architectural dimensions:
 
