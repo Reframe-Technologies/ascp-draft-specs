@@ -39,7 +39,9 @@ All specifications are early working drafts seeking technical review and impleme
 | Bootstrap              | [ASCP Bootstrap Process and Channel Discovery](./specs/ascp-bootstrap-process-and-channel.md)  | Draft  |
 | Profiles               | [ASCP Profile for Coordinated Work](./specs/ascp-profile-for-coordinated-work.md)              | Draft  |
 
-Reference implementations in **Python** and **Rust** are planned once the wire formats and grammar stabilize.
+As of December 2026, an experimental Python implementation of ASCP is available by request. It follows the draft specifications, and we plan to release it publicly once the drafts have received broader review and stabilized further. If you’d like to try the implementation, review it, or contribute, we welcome early access requests at <ascp@reframetech.com>.
+
+A Rust implementation is also planned.
 
 ## Relationship to Existing Protocols
 
@@ -77,4 +79,4 @@ We are seeking technical review from distributed systems engineers, CSCW researc
 - Interoperability bridges with MCP and existing agent runtimes
 - Scaling limits of global Lamport ordering and per-channel log replay
 
-**Standardization & License:** Reframe Technologies stewards this working repository with the intent to submit the stabilized specifications as IETF Internet-Drafts. Specification text is provided under IETF Trust Legal Provisions (TLP); supporting code is BSD-2 licensed, and planned reference implementations will be Apache-2.0 licensed.
+**Standardization & License:** Reframe Technologies stewards this working repository with the intent to submit the stabilized specifications as IETF Internet-Drafts. Specification text is provided under IETF Trust Legal Provisions (TLP); supporting code is BSD-2 licensed, and public releases of the reference implementations will be licensed under Apache-2.0.
