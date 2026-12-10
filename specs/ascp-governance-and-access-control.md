@@ -265,13 +265,13 @@ A **Bookmark** (`bookmark`) is the most atomic Contextual Construct, recording a
 
 ```asciidoc
 [uuid, timestamp,
-  ["bookmark", "<bookmark title>", uri:"https://example.com/resource"]
+  [bookmark, "<bookmark title>", uri:"https://example.com/resource"]
 ]
 ```
 
 ### **8.1.2 Field Requirements (Normative)**
 
-- **type** — **MUST** be `"bookmark"`.
+- **type** — **MUST** be `bookmark`.
 - **label** — **SHOULD** provide a human-readable title; **MAY** be empty.
 - **payload** — **MUST** be a URI or typed block with `uri:`; **MUST** identify the referenced resource; **MUST NOT** embed structured grammar.
 
@@ -298,13 +298,13 @@ A Pile:
 
 ```asciidoc
 [uuid, timestamp,
-  ["pile", "<pile title>", payload ]
+  [pile, "<pile title>", ""]
 ]
 ```
 
 ### **8.2.2 Field Requirements (Normative)**
 
-- **type** — **MUST** be `"pile"`.
+- **type** — **MUST** be `pile`.
 - **label** — **SHOULD** be descriptive; **MAY** be empty.
 - **payload** — **MAY** be empty; if present, **MAY** be a string or typed block. Payload does not determine structure.
 
@@ -331,13 +331,13 @@ A Stream:
 
 ```asciidoc
 [uuid, timestamp,
-  ["stream", "<stream title>", payload ]
+  [stream, "<stream title>", uri:"https://example.com/brief"]
 ]
 ```
 
 ### **8.3.2 Field Requirements (Normative)**
 
-- **type** — **MUST** be `"stream"`.
+- **type** — **MUST** be `stream`.
 - **label** — **SHOULD** identify the intended purpose of the execution thread.
 - **payload** — **SHOULD** reference the Stream’s external representation (e.g., task brief, issue link) via `uri:`.
 
@@ -363,13 +363,13 @@ A Space:
 
 ```c
 [uuid, timestamp,
-  ["space", "<space title>", payload ]
+  [space, "<space title>", uri:"https://example.com/charter"]
 ]
 ```
 
 ### **8.4.2 Field Requirements (Normative)**
 
-- **type** — **MUST** be `"space"`.
+- **type** — **MUST** be `space`.
 - **label** — **SHOULD** meaningfully identify the accountability context.
 - **payload** — **SHOULD** reference the Space’s authoritative external representation via `uri:`; **MUST NOT** embed grammar.
 
@@ -406,7 +406,7 @@ A Group is immutable once instantiated; membership updates occur through subsequ
 
 ```c
 [uuid, timestamp,
-  ["group", "<group name>",
+  [group, "<group name>",
    uri:"https://app.example.com/group/<group-id>"
   ]
 ]
@@ -414,7 +414,7 @@ A Group is immutable once instantiated; membership updates occur through subsequ
 
 ### **9.2.2 Field Requirements (Normative)**
 
-- **type** — **MUST** be `"group"`.
+- **type** — **MUST** be `group`.
 - **label** — **MAY** be empty; **SHOULD** contain a human-readable group name.
 - **payload** — **MUST** be present as a quoted string or typed block (`uri:` **SHOULD** be used when referencing an external directory); **MUST NOT** embed grammar expressions.
 
@@ -423,7 +423,7 @@ A Group is immutable once instantiated; membership updates occur through subsequ
 None required. Optional attributes include:
 
 - **Membership attributes:** `member + "<participant-uuid>"`, `member + "<group-uuid>"`, `member - "<participant-uuid>"`
-- **Group management roles:** e.g., `role::responsible + "<uuid>"`, `role::owner := "<uuid>"`
+- **Group management roles:** e.g., `role::responsible + "<uuid>"`, `owner := "<uuid>"`
 
 ## **9.3 Virtual Groups (Normative)**
 
@@ -461,12 +461,12 @@ The evaluator applies the destination attribute’s denials and expirations to i
 ### **9.3.4 Example (Informative)**
 
 ```c
-role::consulted := @members
-writer + @role::responsible
-member - @writers
+role::consulted := "@members"
+writer + "@role::responsible"
+member - "@writers"
 ```
 
-Consider a Construct with the assignment `writer + @members`. Alice’s membership is denied, Bob’s membership has expired, and Carol is an effective member. Only Carol receives a writer grant through `@members`. A separate writer grant to Alice remains effective unless denied or expired for `writer`. A writer denial for Carol excludes her from the writers while preserving her membership.
+Consider a Construct with the assignment `writer + "@members"`. Alice’s membership is denied, Bob’s membership has expired, and Carol is an effective member. Only Carol receives a writer grant through `@members`. A separate writer grant to Alice remains effective unless denied or expired for `writer`. A writer denial for Carol excludes her from the writers while preserving her membership.
 
 # **10. Channels as Governance-Controlled Distribution Construct**
 
@@ -478,10 +478,7 @@ A **Channel** (`channel`) is the ASCP **Distribution Construct** defining crypto
 
 ```bnf
 [uuid, timestamp,
-  ["channel", "Hiring Team", "@HiringTeam"] .
-  (
-    bootstrap := false
-  )
+  [channel, "Hiring Team", "@HiringTeam"]
 ]
 ```
 
@@ -586,7 +583,7 @@ Only **structural containment edges** participate in inheritance evaluation.
 
 ```asciidoc
 inherits := <structure-ref>
-inherits := default
+inherits := "default"
 ```
 
 - When set to `<structure-ref>`, inheritance **MUST** be computed from that referenced Construct rather than the containment parent.
@@ -626,21 +623,21 @@ Bootstrap and ALSP may provisionally authenticate a first-contact session using 
 ## A.1 Group Composition Example
 
 ```
-{ 10, source, timestamp,
-  [group-irt-guid, timestamp,
-    ["group", "Incident Response Team", "urn:group:irt"] .
+{ 10, 01a2605c-6e40-7000-8000-000000000001, 2026-12-10T14:30:00Z,
+  [01a2605c-6e40-7000-8000-000000000002, 2026-12-10T14:30:00Z,
+    [group, "Incident Response Team", uri:"urn:group:irt"] .
     (
-      member + "550e8400-e29b-41d4-a716-446655440010",
-      member + "550e8400-e29b-41d4-a716-446655440011",
-      owner := "550e8400-e29b-41d4-a716-446655440012",
-      role::responsible := "550e8400-e29b-41d4-a716-446655440010",
-      role::accountable := "550e8400-e29b-41d4-a716-446655440012"
+      member + "01a2605c-6e40-7000-8000-446655440010",
+      member + "01a2605c-6e40-7000-8000-446655440011",
+      owner := "01a2605c-6e40-7000-8000-446655440012",
+      role::responsible := "01a2605c-6e40-7000-8000-446655440010",
+      role::accountable := "01a2605c-6e40-7000-8000-446655440012"
     )
   ];
-  [group-guid-ops-team, timestamp,
-    ["group", "Ops Team", "urn:group:ops"] .
+  [01a2605c-6e40-7000-8000-000000000003, 2026-12-10T14:30:00Z,
+    [group, "Ops Team", uri:"urn:group:ops"] .
     (
-      member + "group-irt-guid"
+      member + "01a2605c-6e40-7000-8000-000000000002"
     )
   ];
 }
@@ -649,13 +646,13 @@ Bootstrap and ALSP may provisionally authenticate a first-contact session using 
 ## A.2 Inheritance Override Example
 
 ```
-inherits := default
-writer + "550e8400-e29b-41d4-a716-446655440013"
-deny::writer := "550e8400-e29b-41d4-a716-446655440014"
+inherits := "default"
+writer + "01a2605c-6e40-7000-8000-000000000013"
+deny::writer := "01a2605c-6e40-7000-8000-000000000014"
 ```
 
 ## A.3 Virtual Group Use Case
 
 ```
-role::consulted := @members
+role::consulted := "@members"
 ```

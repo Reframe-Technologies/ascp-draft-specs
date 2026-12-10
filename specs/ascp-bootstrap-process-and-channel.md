@@ -225,7 +225,7 @@ Section 10.3 defines how a joining replica verifies serving-peer eligibility usi
 
 ```asciidoc
 [ uuid, timestamp,
-  ["identity-ref", <label>, <identity-uuid>] .
+  [identity-ref, <label>, <identity-uuid>] .
   (
     cert_kid := "ascp:cert:<cert-uuid>",
     cert_public_jwk := json:{ <JWK> }
@@ -289,7 +289,7 @@ A **Channel Reference Artipoint** (`channel-ref`) is a signed, immutable declara
 
 ```asciidoc
 [ uuid, timestamp,
-  ["channel-ref", <label>, <channel-uuid>]
+  [channel-ref, <label>, <channel-uuid>]
 ]
 ```
 
