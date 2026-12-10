@@ -2,8 +2,8 @@
 
 **Terminology and Architectural Layering Reference**
 
-Version: 0.64 — Informational  
-January 2026
+Version: 0.65 — Informational
+December 2026
 
 **Editors:** Jeffrey Szczepanski, Reframe Technologies, Inc.; contributors
 
@@ -320,13 +320,13 @@ They specify *what cryptographic material exists*, while trust relationships and
 
 The following errors are explicitly avoided by the ASCP layering model:
 
-- ❌ *Identity is a Layer-2 construct*  
+- ❌ *Identity is a Layer-2 construct*
   ✅ Identity is a **Layer-3 Semantic Construct** represented using Layer-2 grammar
-- ❌ *Channels define membership*  
+- ❌ *Channels define membership*
   ✅ Membership is defined by **Layer-3 interpretation**; Layer-1 enforces visibility cryptographically
-- ❌ *The coordination DAG exists at Layer-2*  
+- ❌ *The coordination DAG exists at Layer-2*
   ✅ The DAG is a **Derived Semantic Structure** assembled at Layer-3
-- ❌ *Trust is enforced by Layer-1*  
+- ❌ *Trust is enforced by Layer-1*
   ✅ Trust is **evaluated at Layer-3**; Layer-1 enforces cryptographic consequences
 
 # **8. Terminological Tables**
