@@ -4,7 +4,7 @@
 
 **Public Comment Draft -** *Request for community review and collaboration*
 
-Version: 0.60 — Informational (Pre-RFC Working Draft)
+Version: 0.61 — Informational (Pre-RFC Working Draft)
 December 2026
 
 **Editors:** Jeffrey Szczepanski, Reframe Technologies, Inc.; contributors
@@ -344,9 +344,9 @@ All endorsement values **MUST** conform to this JSON structure (using plain JSON
   },
   "evidence": { ...mechanism-specific fields... },
   "issued_at": "<ISO-8601 UTC timestamp>",
-  "tsa": { 
-    "tst": "<base64-der-TST>", 
-    "tsa_name": "<string>" 
+  "tsa": {
+    "tst": "<base64-der-TST>",
+    "tsa_name": "<string>"
   }
 }
 ```
@@ -425,7 +425,7 @@ The `recovery_envelope` attribute enables secure recovery of an identity private
   "user_key_jwe": "<user-key-envelope>",
   "protection": ["recovery-key", "password"],
   "kdf_params": {
-    "kdf": "PBKDF2 | Argon2id",
+    "kdf": "PBKDF2",
     "salt": "<base64url>",
     "iterations": 600000,
     "hash": "SHA-256"
@@ -445,6 +445,29 @@ The `recovery_envelope` attribute enables secure recovery of an identity private
 - **`kdf_params`:** When `protection` includes `password`, the producer **MUST** record the KDF identifier, salt, and all algorithm-specific parameters needed to reproduce the AES-256 key, including the work factors. Otherwise the producer **MUST** omit this field.
 - **`created`:** The producer **MUST** record the creation time as an ISO-8601 UTC timestamp.
 - **`rotation_id` / `recovery_purpose` (optional):** Rotation tracking identifier and intended recovery use, respectively.
+
+### **8.4.1 Password derivation parameters (Normative)**
+
+A producer and receiver **MUST** encode the supplied passphrase as UTF-8 without implicit Unicode normalization, decode `salt` from unpadded base64url, and derive exactly 32 bytes. The `kdf` value selects one of the following parameter sets. Before derivation, a receiver **MUST** reject an unknown KDF, duplicate fields, missing required values, malformed values, or parameters that conflict with the selected profile.
+
+| `kdf` | Required fields besides `kdf` and `salt` |
+| --- | --- |
+| `PBKDF2` | `hash` is `"SHA-256"` (HMAC-SHA-256). `iterations` is an integer of at least 600000. |
+| `Argon2id` | `version` is the integer 19. `memory_kib` is the memory cost in KiB, `iterations` the number of passes, and `parallelism` the number of lanes. These are integers within the bounds in [RFC 9106 §3.1](https://www.rfc-editor.org/rfc/rfc9106.html#section-3.1), including at least eight KiB per lane. The secret and associated data are empty. |
+
+### **8.4.2 Password derivation examples (Informative)**
+
+Both vectors use the passphrase `ASCP recovery vector` (UTF-8 hex `41534350207265636f7665727920766563746f72`) and salt bytes `000102030405060708090a0b0c0d0e0f`. For the first parameter object the derived key in hex is `4bf392c0d47d0b0fd741fda6f2f8f0e1cba75e265fe30280704135e01b66c01d`.
+
+```json
+{"kdf":"PBKDF2","salt":"AAECAwQFBgcICQoLDA0ODw","iterations":600000,"hash":"SHA-256"}
+```
+
+For the second parameter object the derived key in hex is `3e02cdd7ddf27f48a43864978abd1055c2d23e4fc6c84770a949a0d49a6001d3`.
+
+```json
+{"kdf":"Argon2id","salt":"AAECAwQFBgcICQoLDA0ODw","version":19,"memory_kib":65536,"iterations":3,"parallelism":4}
+```
 
 ## **8.5 `crypto_profile` Attribute (Normative)**
 
@@ -545,14 +568,14 @@ An **Identity Claim Bundle (ICB)** binds an ASCP public key to an externally aut
 
 ```json
 {
-  "v": 1, 
+  "v": 1,
   "k": { /* JWK public key */ },
   "ts": "<ISO-8601 UTC timestamp>"
 }
 ```
 
 - **`v`:** **MUST** be `1`.
-- **`k`:** **MUST** contain the participant’s RFC 7517 public JWK (no private key members or nonce fields).
+- **`k`:** **MUST** contain the participant’s RFC 7517 public JWK. The JSON Key Package **MUST NOT** contain private key material or nonce fields.
 - **`ts`:** **MUST** record the client’s local UTC timestamp at PoP creation.
 
 ### **9.2.2 Signed Key Package (Inner JWS) and `pop_hash`**
@@ -591,10 +614,12 @@ ICB = JWS_protected_header(nonce=ICB-Nonce) . <base64url(ID Token Package)> . <s
 
 1. Generate or load the ASCP identity keypair (`k`) and construct the JSON Key Package (`v`, `k`, `ts`).
 2. For standalone use, generate a fresh random ICB nonce. When the enclosing protocol supplies a challenge, the producer **MUST** use that challenge as the ICB nonce. In ALSP Challenge Flow this is the server’s `session_nonce`. Sign the Key Package with the ICB nonce in the JWS protected header.
-3. Compute `pop_hash = base64url(SHA-256(signed_key_package))` and authenticate with the IdP (OIDC Authorization Code + PKCE **SHOULD** be used), passing `pop_hash` as the IdP `nonce`.
+3. Compute `pop_hash = base64url(SHA-256(signed_key_package))` and authenticate with the IdP (OIDC Authorization Code + PKCE **SHOULD** be used), passing `pop_hash` as the IdP `nonce`. OIDC deployments **SHOULD** avoid front-channel token delivery.
 4. Assemble the ID Token Package and sign the outer `ICB` JWS using the same private key and `ICB Nonce`.
 
 ### **Required Bindings and Freshness**
+
+For a fresh submission, `now` is the verifier’s time of evaluation. The applicable implementation profile or replica-local policy specifies the three freshness windows and permitted clock skew.
 
 1. `signed_key_package` header `nonce` == outer `ICB` header `nonce` == `ICB Nonce`.
 2. Both JWS layers verify under `KeyPackage.k`.
@@ -604,7 +629,7 @@ ICB = JWS_protected_header(nonce=ICB-Nonce) . <base64url(ID Token Package)> . <s
 
 ### **Verifier Procedure**
 
-A verifier **MUST** perform the following checks before accepting an ICB for the claimed key:
+For a fresh submission, a verifier **MUST** perform the following checks before accepting an ICB for the claimed key:
 
 1. Parse the outer ICB and its ID Token Package. Extract the inner `signed_key_package` and the IdP token, and parse the inner JSON Key Package.
 2. Verify the inner and outer JWS signatures using the public key `KeyPackage.k`.
@@ -614,6 +639,12 @@ A verifier **MUST** perform the following checks before accepting an ICB for the
 6. Apply the timestamp bounds and nonce-reuse rules above. If any required check fails, reject the ICB for this use.
 
 For an `endorsement::oidc-icb`, the verifier **MUST** also confirm that the endorsed certificate’s RFC 7638 JWK thumbprint matches that of `KeyPackage.k`. ALSP defines the additional checks for session authentication when an ICB is carried in `user_auth`.
+
+### **Historical evaluation**
+
+When replaying a recorded endorsement, a verifier **MUST** check every binding it can reconstruct from the record and applicable historical evidence, including the signatures, thumbprint, protected nonces, token claims, and `pop_hash`. It **MUST** evaluate freshness and token validity at the original submission time when trustworthy evidence establishes that time. Reading the same record again does not consume the nonce again.
+
+A demonstrable mismatch fails the corresponding check. Where the historical evidence cannot establish a fact, such as timely submission, the expected challenge, or absence of prior nonce use, that check is indeterminate. Local policy or an implementation profile determines how to use the available findings. An author-supplied timestamp alone does not establish when a verifier received a submission.
 
 ## **9.4 Worked Example (Informative)**
 
@@ -654,10 +685,12 @@ Keyframe rotation establishes **forward-only cryptographic epochs** for a Channe
 
 ## **10.1 Epoch Invariants and Continuity Guarantees (Normative)**
 
-1. **Forward-only & Non-retroactive:** A new `Keyframe` supersedes prior Keyframes for **future encryption only**. Rotation **MUST NOT** re-encrypt historical envelopes or invalidate historical signatures, envelopes, or log-time trust conclusions.
+1. **Forward-only & Non-retroactive:** A new `Keyframe` supersedes prior Keyframes for **future encryption only**. After activation, producers **MUST** use the active epoch for all new Channel encryption. Rotation **MUST NOT** re-encrypt historical envelopes or invalidate historical signatures, envelopes, or log-time trust conclusions.
 2. **Historical Decryptability:** Envelopes encrypted under an earlier Keyframe remain decryptable using that epoch's symmetric key; loss of historical key material affects decryptability but **MUST NOT** alter log integrity or signature verification.
 3. **No Retroactive Revocation:** Keyframe rotation restricts future access after rotation; it does not revoke access to previously decryptable content.
-4. **Deterministic Active Keyframe Selection:** For a given Channel, Layer-3 **MUST** select the **newest articulated Keyframe that `supports` that Channel** (with optional `replaces` edges for audit lineage)—never receipt order, wall-clock time, or mutable local configuration.
+4. **Deterministic Active Keyframe Selection:** For a given Channel, Layer-3 **MUST** select the **newest articulated Keyframe that `supports` that Channel** in canonical articulated history. Producers **SHOULD** record supersession with `replaces` for audit lineage. Selection **MUST NOT** depend on receipt order, wall-clock time, or mutable local configuration.
+
+When only one recipient’s key-agreement certificate rotates, the producer **MUST** rewrap that recipient’s key material under the new certificate. The active Keyframe identifier **MAY** remain unchanged when cryptographic continuity and recipient-envelope correctness are preserved.
 
 ## **10.2 Classes of Rotation Events (Informative)**
 
@@ -666,9 +699,9 @@ Keyframe rotation establishes **forward-only cryptographic epochs** for a Channe
 - **Recipient Identity Key Rotation:** When a single participant rotates their identity key, only that participant’s `envelope::recipients` entry needs to be re-issued; a Channel-wide Keyframe rotation is not required unless intended.
 - **Policy-Driven Rotation:** Time-based or governance-triggered rotation rules are evaluated exclusively at Layer-3.
 
-## **10.3 Layer-3 to Layer-1 Provisioning Contract (Normative)**
+## **10.3 Layer-3 Provisioning Contract (Normative)**
 
-Layer-3 **MUST** provision Layer-1 and Layer-0 with **pure cryptographic data**—the active Channel symmetric key indexed by `ascp:keyframe:<uuid>`, all retained historical symmetric keys, CAK material (when present), and certificate verification keys—while Layer-1 **MUST NOT** parse Keyframe Artipoints, infer rotation order, or evaluate governance rules. If rotation events arrive out of order during replication, Layer-3 resolves them deterministically from canonical articulated history.
+Layer-3 **MUST** provision Layer-1 with the active Channel payload key for encryption, a mapping from each retained historical `ascp:keyframe:<uuid>` to its decryption key, and the applicable certificate verification keys. Layer-3 **MUST** provision Layer-0 with the applicable CAK material for replication authentication when present. Both layers consume evaluated cryptographic data. Layer-1 **MUST NOT** parse Keyframes, infer rotation order, or evaluate governance. Layer-3 resolves out-of-order arrivals using canonical articulated history.
 
 # **11. Key Escrow and Recovery Strategy**
 
@@ -676,7 +709,7 @@ ASCP provides an optional, auditable mechanism for recovering an **identity priv
 
 ## **11.1 `user-key-envelope` Format and Wrapping Profiles (Normative)**
 
-The `user-key-envelope` is a JWE compact serialization string whose terminal decrypted payload **MUST** be a private RFC 7517 JWK for the recovered identity keypair (for EC keys, including `kty`, `crv`, `x`, `y`, and `d`) whose public members match `identity_cert_kid` in the enclosing `recovery_envelope`.
+The `user-key-envelope` is a JWE compact serialization string whose terminal decrypted payload **MUST** be a private RFC 7517 JWK for the recovered identity keypair (for EC keys, including `kty`, `crv`, `x`, `y`, and `d`) whose public members match the public key identified by `identity_cert_kid` in the enclosing `recovery_envelope`.
 
 The `protection` array in `recovery_envelope` determines the JWE construction:
 
@@ -688,17 +721,20 @@ The `protection` array in `recovery_envelope` determines the JWE construction:
 
 ### **Construction**
 
-1. Generate identity keypair (Key A, EC P-256 or P-384) and publish its public key in a `Certificate` Artipoint.
+1. Generate the identity keypair (Key A, EC P-256 or P-384) and identify its public key by `identity_cert_kid`. For repository-backed recovery, publish its public key in a Certificate Artipoint.
 2. If `recovery-key` is used, establish a separate recovery keypair (Key B) stored on a separate device/HSM or provided by protocol context, publishing its public key with `purpose::keyAgreement` if represented as a Certificate Artipoint.
 3. If `password` is used, derive AES-256 Key C from the passphrase using PBKDF2 ($\ge 600,000$ iterations) or Argon2id and record the derivation parameters required by Section 8.4.
-4. Wrap Key A's private JWK into `user-key-envelope` per Section 11.1, populate the `recovery_envelope` JSON object (Section 8.4), and attach it as an attribute on Key A's `Certificate` Artipoint.
+4. Wrap Key A’s private JWK according to Section 11.1 and construct the `recovery_envelope` object according to Section 8.4.
+5. For repository-backed recovery, attach the envelope to Key A’s Certificate Artipoint and publish the annotation to the appropriate Channel. In ALSP Provisioned Mode, use the transient recovery public key from `auth_request.recovery_cert` and deliver the envelope in `auth_challenge` under the ALSP field constraints.
 
 ### **Recovery**
 
-1. Retrieve and parse the `recovery_envelope` attribute from the user's `Certificate` Artipoint (`identity_cert_kid`).
-2. If `protection` includes `recovery-key`, decrypt the outer JWE using Key B (validating `purpose::keyAgreement` when `recovery_cert_kid` is present).
-3. If `protection` includes `password`, reproduce Key C from the user's passphrase using the algorithm, salt, and parameters recorded in `kdf_params` (Section 8.4) and decrypt the password JWE layer.
-4. Verify that the recovered private JWK's public component matches `identity_cert_kid`, import Key A into secure local storage, and resume normal signing, decryption, and ALSP operations.
+The receiver **MUST** perform the following steps:
+
+1. Obtain the envelope from the certificate annotation or the enclosing protocol. Validate the Section 8.4 schema and the declared protection factors. Select the matching Section 11.1 wrapping profile and enforce its algorithms and nesting order as each layer is processed.
+2. Resolve `identity_cert_kid` to the expected public identity key using the applicable certificate or provisioning context. If a recovery certificate is named, resolve it and verify its binding and `purpose::keyAgreement`. Otherwise, when a recovery key is required, use the private key corresponding to the public key supplied through the enclosing protocol. In ALSP Provisioned Mode the resulting session binding remains provisional under ALSP and Bootstrap.
+3. Authenticate and decrypt the recovery-key layer when present. For dual-factor protection its plaintext must be the complete inner compact JWE, for either order of factors in `protection`. Authenticate and decrypt the password layer when present using the recorded KDF parameters.
+4. Validate the terminal private JWK and compare its public component with the expected public key. If any required check or authenticated decryption fails, reject the envelope before import or use. On success, import the key into secure local storage for uses permitted by the applicable trust or provisioning context.
 
 ## **11.3 Security Considerations and Future Extensions (Informative)**
 
@@ -721,14 +757,14 @@ CKEs **MUST** use five-segment **JWE Compact Serialization** with a JSON Protect
 - **`typ`:** **MUST** be `"ascp+cke"`.
 - **`kid`:** **MUST** identify the recipient's active `Certificate` Artipoint key authorized for `purpose::keyAgreement` (formatted per **ASCP Channels §6.4**).
 - **`enc`:** **MUST** be `"A256GCM"`.
-- **`alg`:** Implementations **MUST** support `"ECDH-ES+A256KW"` (with non-empty `EncryptedKey` segment) and **MAY** support `"ECDH-ES"` (with empty `EncryptedKey` segment). Envelopes specifying other algorithms **MUST** be rejected.
+- **`alg`:** Implementations **MUST** support `"ECDH-ES+A256KW"` (with non-empty `EncryptedKey` segment) and **MAY** support `"ECDH-ES"` (with empty `EncryptedKey` segment). Implementations **MUST NOT** rely on runtime negotiation. Receivers **MUST** reject any unpermitted or unsupported algorithm, including `ECDH-ES` when the receiver does not implement it.
 
 ## **12.3 Construction and Recipient Decoding (Normative)**
 
 ### **Construction**
 
 1. Select a recipient `Certificate` Artipoint bound to `<recipient-identity-uuid>` with `purpose::keyAgreement`.
-2. Build the CKE plaintext JSON per Section 8.3.1 (including `auth_key_jwk` if and only if the Keyframe payload carries a CAK public JWK).
+2. The producer **MUST** select an `aes_key_jwk` of the key type and length required by the Channel’s evaluated `crypto_profile`. Build the CKE plaintext JSON per Section 8.3.1 (including `auth_key_jwk` if and only if the Keyframe payload carries a CAK public JWK).
 3. Encrypt as JWE Compact Serialization under the recipient's certificate public key (`typ = "ascp+cke"`) and attach via `envelope::recipients`.
 
 ### **Recipient Decoding and Provisioning**
@@ -739,7 +775,7 @@ For each matching entry with a JWE suffix, the recipient **MUST**:
 
 1. Parse the five-segment compact JWE and validate its protected header and `EncryptedKey` segment under Section 12.2.
 2. Resolve `kid` to the recipient Certificate Artipoint, verify its binding to the recipient identity at the relevant log-time, and confirm `purpose::keyAgreement`.
-3. Perform authenticated decryption with the corresponding private key and validate the plaintext JSON against Section 8.3.1. When the Keyframe carries a public CAK, verify that the public component of `auth_key_jwk` matches that CAK. When the Keyframe payload is empty, verify that `auth_key_jwk` is absent.
+3. Perform authenticated decryption with the corresponding private key and validate the plaintext JSON against Section 8.3.1. Verify that `aes_key_jwk` has the key type and length required by the evaluated Channel `crypto_profile`. This check applies to the enclosed Channel key independently of the wrapping algorithm in Section 12.2. When the Keyframe carries a public CAK, verify that the public component of `auth_key_jwk` matches that CAK. When the Keyframe payload is empty, verify that `auth_key_jwk` is absent.
 
 If any required check fails, the recipient **MUST** reject the envelope before provisioning any key material from it. On success, the recipient **MUST** provision `aes_key_jwk` to Layer-1 and, when present, `auth_key_jwk` to Layer-0.
 
@@ -747,18 +783,48 @@ If any required check fails, the recipient **MUST** reject the envelope before p
 
 An ASCP instance **MUST** have exactly one active `RootCA` trust anchor at any time (ECDSA P-384 or stronger **SHOULD** be used), represented as an immutable `RootCA` Artipoint whose public key and thumbprint never change once articulated.
 
+The instance operator **SHOULD** generate the RootCA key in a secure environment. The verifier establishes the independently expected root through the applicable initial trust input and validation procedure in *ASCP Bootstrap Process and Channel Discovery*.
+
 ## **13.1 Optional External Anchoring and Timestamping (Normative)**
 
 Deployments **MAY** attach external provenance evidence to the `RootCA` Artipoint (discovered via **ASCP Bootstrap Process and Channel Discovery**):
 
-- **PKI Anchoring Evidence:** A valid PKI certificate, validated certificate chain, and detached signature over the RootCA public key material. If present, verifiers **MUST** validate the PKI chain under replica-local policy and verify the detached signature, treating it as supplemental provenance without altering the RootCA's role as instance trust anchor.
-- **RFC 3161 Time-Stamp Token (TST):** If present, verifiers **MUST** verify the TST signature against the TSA certificate chain under replica-local policy and confirm it covers the canonical RootCA provenance hash.
+Producers using either optional proof **MUST** construct its inputs as follows.
+
+**PKI anchoring.** Compute the [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638.html) SHA-256 thumbprint of the public RootCA JWK. The detached payload is the 32 raw digest bytes. Sign those bytes using ordinary base64url-encoded JWS payload processing and supply the compact detached serialization in `jws` (empty middle segment, as in [RFC 7515 Appendix F](https://www.rfc-editor.org/rfc/rfc7515.html#appendix-F)). Supply `chain` as a leaf-first array of standard base64-encoded DER certificates. The leaf certificate supplies the signature verification key. The evidence fields are those used in Section 8.7.1.
+
+**Timestamping.** Construct a JSON object with `root_thumbprint` equal to the unpadded base64url encoding of the same 32 bytes. When the provenance being timestamped includes PKI evidence, include `pki` with precisely the recorded `jws` string and `chain` array in its recorded order. Omit `pki` for root-only evidence. These are the complete timestamp inputs. Serialize the object using [RFC 8785 JCS](https://www.rfc-editor.org/rfc/rfc8785.html), hash its UTF-8 bytes using SHA-256, and use the digest as the [RFC 3161](https://www.rfc-editor.org/rfc/rfc3161.html) message imprint. The token itself is external to that input.
 
 ## **13.2 Verifier Provenance Steps (Normative)**
 
-1. Confirm the `RootCA` Artipoint is well-formed and matches its expected immutable key material/thumbprint.
-2. Validate optional PKI anchoring evidence and/or RFC 3161 TST attestation under replica-local policy if present.
-3. Confirm all evaluated provenance artifacts are immutable and bound to Coordination Log history so independent verifiers reach identical conclusions at log-time—even if external PKI certificates later expire or are revoked.
+Verifiers **MUST** perform the applicable steps below.
+
+1. Verify the RootCA Artipoint and its public key against the root established through Bootstrap. Recompute its RFC 7638 thumbprint.
+2. When PKI evidence is present, reconstruct the detached JWS signing input using the recorded protected-header segment and the base64url-encoded thumbprint bytes. Verify the signature with the leaf certificate and validate its chain to configured trust roots under the historical verification policy applicable at signing time.
+3. When a timestamp is present, reconstruct the canonical input under Section 13.1, verify the SHA-256 message imprint, and validate the token signature and TSA chain under applicable historical policy. A valid token establishes that the covered material existed by the attested time. PKI and timestamp evidence supplement the instance trust decision.
+4. Bind the evidence used for each conclusion to immutable, replayable history. Replicas with equivalent evidence and policy inputs must be able to reproduce the conclusion at the relevant log-time.
+
+### **13.2.1 Provenance input vector (Informative)**
+
+The public RootCA JWK for this vector is:
+
+```json
+{"crv":"P-384","kty":"EC","x":"qofKIr6LBTeOscce8yCtdG4dO2KLp5uYWfdB4IJUKjhVAvJdv1UpbDpUXjhydgq3","y":"NhfeSpYmLG9dnpi_kpLcKfj0Hb0omhR86doxE7XwuMAKYLHOHX6BnXpDHXyQ6g5f"}
+```
+
+The detached signature payload is the following 32 bytes in hex: `f96e96ce8b7fc2e7ab61b28154a7c6124b37898d8400b9dafa106a39b9cfb891`. The example uses an Ed25519 test signer and a single self-signed certificate configured as the test PKI trust root at 2026-06-01. The two canonical timestamp inputs below are UTF-8, with no trailing newline.
+
+**Root only** — SHA-256 message imprint: `affed1473d5ad68bd9e27b4ff8d6a6794be1279221ca78f3b6b6c2d886ae1fea`.
+
+```json
+{"root_thumbprint":"-W6Wzot_wuerYbKBVKfGEks3iY2EALna-hBqObnPuJE"}
+```
+
+**Root and PKI evidence** — SHA-256 message imprint: `fdcd9a1f9c063f9efe0d07d0cf111b23b255a1471f4884dd250614d0093ee183`.
+
+```json
+{"pki":{"chain":["MIHiMIGVoAMCAQICAQEwBQYDK2VwMBsxGTAXBgNVBAMMEEFTQ1AgdGVzdCBhbmNob3IwHhcNMjYwMTAxMDAwMDAwWhcNMjcwMTAxMDAwMDAwWjAbMRkwFwYDVQQDDBBBU0NQIHRlc3QgYW5jaG9yMCowBQYDK2VwAyEAA6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbgwBQYDK2VwA0EASEM6I/N9mzd2eeeIIGSwkxJHDLK53xlmAQ40XJFBnEqX4cYrQHdsTZmCLognSDhnNa80C+Xjqk7g5+IzKHS3Cg=="],"jws":"eyJhbGciOiJFZERTQSJ9..nsXQNZIGvhPfA94eKcrtIj-nvaamDKlIExZjnt9UkIS0QgIAoWweKeNp-y_Qk7hUO8NZ-rMbd3pxz87IlMhrAA"},"root_thumbprint":"-W6Wzot_wuerYbKBVKfGEks3iY2EALna-hBqObnPuJE"}
+```
 
 # **Appendix A: Design Rationale (Informative)**
 
